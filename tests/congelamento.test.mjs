@@ -1,38 +1,11 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
 import test from "node:test";
-import { fileURLToPath, pathToFileURL } from "node:url";
-import ts from "typescript";
-
-const testDir = path.dirname(fileURLToPath(import.meta.url));
-const sourcePath = path.join(
-  testDir,
-  "..",
-  "sequencing",
-  "congelamento.ts"
-);
-const source = fs.readFileSync(sourcePath, "utf8");
-const compiled = ts.transpileModule(source, {
-  compilerOptions: {
-    module: ts.ModuleKind.ESNext,
-    target: ts.ScriptTarget.ES2020,
-  },
-}).outputText;
-const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "congelamento-"));
-const compiledPath = path.join(tempDir, "congelamento.mjs");
-
-fs.writeFileSync(compiledPath, compiled, "utf8");
+import carregar from "./carregar.mjs";
 
 const {
   localizarLimiteCongelado,
   sequenciarRespeitandoCongelamento,
-} = await import(pathToFileURL(compiledPath).href);
-
-test.after(() => {
-  fs.rmSync(tempDir, { force: true, recursive: true });
-});
+} = carregar("../sequencing/congelamento.ts");
 
 function peca(desenho, ordemMes) {
   return { desenho, ordemMes };

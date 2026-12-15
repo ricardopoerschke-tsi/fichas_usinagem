@@ -30,17 +30,6 @@ export const machines = [...machineList].sort(
   (a, b) => a.ordem - b.ordem
 );
 
-export const machinesById = {
-  "6064": machine6064,
-  "5825": machine5825,
-  "1572": machine1572,
-  "5759": machine5759,
-  "1516": machine1516,
-  "618": machine618,
-  "725": machine725,
-  "6003": machine6003,
-  "904": machine904,
-  "641": machine641,
-  "646": machine646,
-  "10708": machine10708,
-};
+export const machinesById = Object.fromEntries(
+  machines.map((machine) => [machine.id, machine])
+);

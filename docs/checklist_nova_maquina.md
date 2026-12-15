@@ -42,9 +42,7 @@ Historico_XXXX
 - [ ] Definir `historySheetName`.
 - [ ] Definir `apiFila`.
 - [ ] Definir `apiHistorico`.
-- [ ] Registrar a máquina em `lib/machines/index.ts`.
-- [ ] Adicionar a máquina em `machines`.
-- [ ] Adicionar a máquina em `machinesById`.
+- [ ] Adicionar a máquina à lista `machineList` em `lib/machines/index.ts`. O cadastro gera `machines` e `machinesById` automaticamente.
 
 Modelo:
 
@@ -55,6 +53,7 @@ export const machineXXXX = {
   nome: "Nome da máquina",
   tipo: "Tipo da máquina",
   material: "Material predominante",
+  ordem: 100,
   sheetName: "XXXX",
   historySheetName: "Historico_XXXX",
   apiFila: "/api/fichas/XXXX",
@@ -64,13 +63,13 @@ export const machineXXXX = {
 
 ## 3. Regra de sequenciamento
 
-- [ ] Criar regra de sequenciamento em `sequencing/sequenciarXXXX.ts`.
+- [ ] Escolher `sequenciarPadrao` ou implementar regras próprias em `sequencing/sequenciarXXXX.ts`.
 - [ ] Extrair critérios reais da operação.
 - [ ] Definir critérios de prioridade.
 - [ ] Definir critérios de agrupamento.
 - [ ] Definir regras especiais, se existirem.
 - [ ] Evitar alterar regras de outras máquinas.
-- [ ] Registrar a nova regra em `sequencing/index.ts`.
+- [ ] Registrar a regra em `sequencing/index.ts` e incluir o resultado esperado em `tests/sequenciamento.test.mjs` para os dois setups.
 
 Verificar se a regra considera, quando aplicável:
 
@@ -85,10 +84,11 @@ Verificar se a regra considera, quando aplicável:
 
 ## 4. Rotas API
 
-- [ ] Criar rota de fila em `app/api/fichas/XXXX/route.ts`.
-- [ ] Criar rota de histórico em `app/api/fichas/historico/XXXX/route.ts`.
-- [ ] Confirmar `SHEET_NAME` da fila.
-- [ ] Confirmar `SHEET_NAME` do histórico.
+As duas rotas dinâmicas atendem todas as máquinas cadastradas.
+
+- [ ] Conferir `sheetName` e `historySheetName` no cadastro.
+- [ ] Verificar se o formato exige conversão específica em `lib/planilhas.ts`.
+- [ ] Executar `npm test`.
 - [ ] Confirmar leitura via Google Sheets.
 - [ ] Confirmar retorno JSON.
 

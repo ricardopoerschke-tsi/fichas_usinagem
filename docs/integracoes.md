@@ -108,7 +108,7 @@ Entrada esperada:
 
 #### Observação importante
 
-O código-fonte do Apps Script não está versionado neste repositório. Para manutenção completa, é importante manter uma cópia documentada ou versionada do script usado na implantação.
+O arquivo `docs/apps-script-leitura-qr.gs` contém o Código.gs completo da versão 21, publicada em 15/12/2026. A cópia do editor anterior à mudança está em `docs/backup-apps-script-20261215.txt`.
 
 ## Integrações futuras
 

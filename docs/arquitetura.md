@@ -16,7 +16,7 @@ Interface
 app/page.tsx
 ↓
 Sequenciamento
-sequencing/index.ts + sequenciarXXXX.ts
+sequencing/index.ts + algoritmo registrado
 ↓
 API
 app/api/fichas/*
@@ -52,33 +52,37 @@ sequencing/index.ts
 sequencing/sequenciar725.ts
 ```
 
-## Interface em `app/page.tsx`
+## Interface
 
-O arquivo `app/page.tsx` concentra a interface principal do sistema.
+`app/page.tsx` coordena a navegação, a máquina selecionada e o setup. As telas ficam em `components/`. O painel exibe cada fila assim que ela chega e sinaliza resultados parciais. A câmera é carregada ao abrir a tela de leitura.
 
-Responsabilidades:
+- `hooks/useFilas.ts` reúne pedidos simultâneos da mesma URL e mantém filas e históricos separados por máquina.
+- `lib/fichas.ts` normaliza colunas e converte linhas para `Peca`.
+- `hooks/useSequenciamento.ts` controla a edição, o congelamento, o salvamento e a baixa de peças.
+- `hooks/useLeitorQRCode.ts` gerencia a sessão de leitura e a inclusão de fichas.
+- `app/dashboard.css` importa os estilos de `app/styles/` na ordem da cascata.
 
-- exibir a tela inicial com as máquinas;
-- selecionar a máquina atual;
-- carregar a fila da máquina selecionada;
-- carregar o histórico da máquina selecionada;
-- converter os dados recebidos da planilha para o tipo `Peca`;
-- acionar a regra de sequenciamento adequada;
-- permitir criação de sequência;
-- permitir edição manual por drag and drop;
-- salvar a sequência;
-- marcar peças como produzidas;
-- exibir histórico;
-- imprimir sequência.
+## Navegação e rascunhos
 
-O componente usa o cadastro da máquina selecionada para buscar:
+O hook `useNavegacao` acompanha o histórico do navegador. Cada tela tem um endereço, como `#editarSequencia/641`. Voltar e avançar restauram a tela sem executar o sequenciador novamente. O endereço contém apenas a tela e o ID da máquina.
 
-- `apiFila`;
-- `apiHistorico`;
-- `id`;
-- `numero`;
-- `nome`;
-- dados visuais da máquina.
+`lib/rascunho.ts` compara a ordem atual de Desenho e Ordem MES com a última ordem carregada ou salva por máquina. Alterações pendentes ficam em memória durante a navegação na aba e impedem que uma nova consulta substitua o rascunho. Inclusões por QR e baixas confirmadas atualizam ambas as listas.
+
+O aviso permanece até salvar a sequência ou restaurar a ordem anterior. Enquanto houver pendências, a página solicita confirmação ao navegador ao sair. O navegador guarda localmente as chaves da ordem original e da edição por máquina. A recuperação usa os dados atuais da planilha se a base for a mesma e as referências forem únicas. Quando a fila diverge, o operador pode baixar o rascunho antes de optar pela versão da planilha. É preciso usar o mesmo navegador, perfil e endereço, incluindo protocolo e porta. A gravação local pode falhar por falta de espaço ou restrições de privacidade.
+
+### Edição e atualização
+
+- O editor mantém até 30 movimentações. Ctrl+Z desfaz, Ctrl+Y ou Ctrl+Shift+Z refaz. Salvar, congelar ou alterar a composição da fila encerra o histórico de movimentos. Os filtros preservam a numeração da fila completa.
+- O painel visível consulta filas sem edição pendente a cada minuto. As consultas simultâneas da mesma URL são compartilhadas. A abertura do resumo de produção solicita os históricos e conta fichas com data de produção de hoje, sem somar a coluna Quantidade.
+- Os prazos usam a data local. A faixa próxima vai de hoje até três dias corridos. Datas ausentes ou inválidas ficam separadas. A contagem de congeladas depende das referências deste navegador.
+
+### Gravações concorrentes
+
+O cliente envia em `base` as referências ordenadas da última leitura confirmada. Antes de salvar ou registrar produção, `lib/gravarFila.ts` confere a ordem pelo CSV e impede gravações simultâneas da mesma máquina no processo do Next.js. Divergências retornam HTTP 409. Essa comparação não identifica alterações em campos fora de Desenho e Ordem MES.
+
+A versão 21 do Web App, publicada em 15/12/2026 na implantação existente, executa a conferência e a escrita sob o mesmo bloqueio de script. Edições manuais diretas na planilha continuam possíveis. O código completo está em `docs/apps-script-leitura-qr.gs`. A ação de diagnóstico autenticada `verificarFila` recebe `maquinaId` e `base` e retorna `confere` sem gravar dados. As 12 filas passaram nessa conferência após a publicação.
+
+As ações `salvarSequencia` e `produzidas` exigem `base`. Use a versão correspondente do Next.js e recarregue clientes antigos após preservar alterações em andamento. Se for necessário reverter o Web App, selecione a versão 20 na mesma implantação em **Implantar → Gerenciar implantações → Editar**. A reversão remove a comparação de ordem sob bloqueio e a distinção por Ordem MES no script.
 
 ## Cadastro das máquinas em `lib/machines`
 
@@ -107,25 +111,9 @@ O arquivo `lib/machines/index.ts` exporta:
 
 ## Regras de sequenciamento em `sequencing`
 
-Cada máquina possui uma função própria de sequenciamento.
+Cada ID tem uma entrada em `sequencing/index.ts`. As máquinas 6003, 904, 641, 646 e 10708 usam `sequenciarPadrao`. As demais mantêm algoritmos próprios.
 
-Arquivos atuais:
-
-- `sequencing/sequenciar6064.ts`;
-- `sequencing/sequenciar5825.ts`;
-- `sequencing/sequenciar1572.ts`;
-- `sequencing/sequenciar1516.ts`;
-- `sequencing/sequenciar725.ts`.
-
-O arquivo `sequencing/index.ts` associa cada `machineId` à sua função:
-
-```text
-"6064" → sequenciar6064
-"5825" → sequenciar5825
-"1572" → sequenciar1572
-"1516" → sequenciar1516
-"725"  → sequenciar725
-```
+Para mudar somente a 641, por exemplo, crie `sequencing/sequenciar641.ts`, importe a função no registro e troque apenas a entrada da 641 para `"641": sequenciar641`. A função pode chamar `sequenciarPadrao` quando fizer sentido. Adicione um teste específico e confira as demais máquinas com `npm test`.
 
 Responsabilidades dessa camada:
 
@@ -156,38 +144,9 @@ por `lib/congelamentoSequenciaStorage.ts`.
 
 As APIs ficam em `app/api/fichas`.
 
-### Rotas de leitura da fila
+### Leitura da fila e do histórico
 
-Cada máquina possui uma rota de fila:
-
-```text
-/api/fichas/6064
-/api/fichas/5825
-/api/fichas/1572
-/api/fichas/1516
-/api/fichas/725
-```
-
-Essas rotas:
-
-- montam uma URL CSV do Google Sheets;
-- leem a aba da máquina;
-- usam PapaParse para converter CSV em objetos;
-- retornam JSON para o frontend.
-
-### Rotas de leitura do histórico
-
-Cada máquina possui uma rota de histórico:
-
-```text
-/api/fichas/historico/6064
-/api/fichas/historico/5825
-/api/fichas/historico/1572
-/api/fichas/historico/1516
-/api/fichas/historico/725
-```
-
-Essas rotas seguem o mesmo padrão das rotas de fila, mas leem as abas `Historico_XXXX`.
+As rotas `/api/fichas/[maquinaId]` e `/api/fichas/historico/[maquinaId]` delegam a leitura a `lib/planilhas.ts`. O serviço valida o ID em `machinesById`, seleciona a aba cadastrada e converte o CSV com PapaParse. IDs desconhecidos retornam 404. A fila da 1572 usa exportação por GID para preservar valores alfanuméricos. A 5825 tem conversão própria de colunas e filtro de desenhos vazios no histórico.
 
 ### Rota de salvar sequência
 
@@ -261,7 +220,7 @@ O salvamento da sequência atualiza a ordem da aba da fila. A marcação de prod
 
 | Camada | Responsabilidade |
 | --- | --- |
-| `app/page.tsx` | Interface, estado da tela, ações do usuário e chamadas às APIs |
+| `app/page.tsx` | Navegação, seleção de máquina e setup |
 | `components/` | Elementos visuais reutilizáveis |
 | `lib/machines` | Cadastro declarativo das máquinas |
 | `lib/congelamentoSequenciaStorage.ts` | Persistência do congelamento por máquina no navegador |

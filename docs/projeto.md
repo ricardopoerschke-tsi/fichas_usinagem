@@ -48,7 +48,7 @@ fichas_usinagem/
 
 Contém a aplicação Next.js.
 
-O arquivo principal é `app/page.tsx`, responsável pela tela inicial, seleção de máquina, carregamento de dados, criação/edição da sequência, salvamento e marcação de peças produzidas.
+A navegação fica em `app/page.tsx`, as telas em `components/` e os controles de filas, sequenciamento e leitura em `hooks/`.
 
 As rotas em `app/api/fichas/` fazem a ponte entre o frontend, o Google Sheets e o Apps Script.
 
@@ -165,12 +165,12 @@ As ações atuais enviadas pelo sistema são:
 - `salvarSequencia`;
 - `produzidas`.
 
-O código-fonte do Apps Script não está versionado neste repositório. As rotas do Next.js chamam o Web App publicado do Apps Script.
+O arquivo `docs/apps-script-leitura-qr.gs` contém o Código.gs completo da versão 21, publicada em 15/12/2026. A cópia do editor anterior à mudança está em `docs/backup-apps-script-20261215.txt`.
 
 ## Observações de manutenção
 
-- A regra de cada máquina deve permanecer isolada em `sequencing/sequenciarXXXX.ts`.
+- Cada máquina escolhe o algoritmo comum ou uma função própria em `sequencing/index.ts`.
 - O cadastro da máquina deve permanecer centralizado em `lib/machines`.
-- As rotas de leitura devem seguir o padrão já existente por máquina.
+- As rotas dinâmicas de leitura consultam o cadastro por ID.
 - O fluxo de salvamento deve continuar usando `/api/fichas/salvar`.
 - Alterações no Apps Script devem ser acompanhadas de nova implantação do Web App.

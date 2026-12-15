@@ -1,0 +1,363 @@
+@media (max-width: 1320px) {
+  .dashboard-main {
+    padding-inline: 26px;
+  }
+
+  .machines-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .machine-card {
+    min-height: 360px;
+  }
+
+  .dashboard-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px 0;
+  }
+
+  .dashboard-stat:nth-child(2) {
+    border-right: 0;
+  }
+
+  .dashboard-stat:nth-child(3) {
+    padding-left: 0;
+  }
+
+  .machine-actions-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .sequence-header {
+    grid-template-columns: 1fr;
+  }
+
+  .sequence-header__controls {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .sequence-freeze-panel {
+    grid-template-columns: auto minmax(220px, 1fr) minmax(300px, 1.4fr);
+  }
+
+  .sequence-freeze-panel > .flow-button {
+    grid-column: 2 / -1;
+    justify-self: end;
+  }
+
+  .sequence-item__layout {
+    grid-template-columns: 48px 25px minmax(220px, 1fr) 120px 110px;
+  }
+
+  .sequence-item__control {
+    grid-column: 3 / 6;
+    justify-self: end;
+  }
+}
+
+@media (max-width: 900px) {
+  .dashboard-shell {
+    display: block;
+  }
+
+  .dashboard-sidebar {
+    position: relative;
+    width: 100%;
+    height: auto;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    padding: 18px 22px;
+    border-right: 0;
+    border-bottom: 1px solid rgba(60, 123, 219, 0.34);
+  }
+
+  .dashboard-brand {
+    height: auto;
+    padding: 0;
+  }
+
+  .dashboard-brand__logo {
+    width: 166px;
+  }
+
+  .dashboard-nav {
+    grid-template-columns: repeat(3, auto);
+    margin: 0;
+  }
+
+  .dashboard-nav__item {
+    min-height: 44px;
+    padding: 0 13px;
+  }
+
+  .dashboard-sidebar__flow,
+  .dashboard-system {
+    display: none;
+  }
+
+  .dashboard-main {
+    padding-top: 30px;
+  }
+
+  .dashboard-updates {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .dashboard-updates__hint {
+    grid-column: 2;
+  }
+
+  .theme-options {
+    grid-template-columns: 1fr;
+  }
+
+  .machine-hero {
+    grid-template-columns: 1fr;
+  }
+
+  .machine-setup-card {
+    max-width: 420px;
+  }
+
+  .machine-actions-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .history-card {
+    grid-template-columns: 52px minmax(0, 1fr);
+  }
+
+  .history-card__metadata {
+    grid-column: 2;
+  }
+
+  .sequence-header {
+    position: relative;
+    top: auto;
+  }
+
+  .sequence-freeze-panel {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .sequence-freeze-panel__details,
+  .sequence-freeze-panel__selector,
+  .sequence-freeze-panel > .flow-button {
+    grid-column: 2;
+  }
+
+  .sequence-freeze-panel > .flow-button {
+    justify-self: start;
+  }
+
+  .sequence-freeze-panel__error {
+    grid-column: 2;
+  }
+
+  .sequence-item__layout {
+    grid-template-columns: 45px 24px minmax(0, 1fr);
+  }
+
+  .sequence-item__meta {
+    grid-column: 3;
+  }
+
+  .sequence-item__control {
+    grid-column: 3;
+    justify-self: start;
+  }
+}
+
+@media (max-width: 680px) {
+  .dashboard-sidebar {
+    grid-template-columns: 1fr;
+    gap: 15px;
+  }
+
+  .dashboard-nav {
+    width: 100%;
+  }
+
+  .dashboard-nav__item {
+    justify-content: center;
+  }
+
+  .dashboard-main {
+    padding: 26px 16px 20px;
+  }
+
+  .dashboard-header {
+    align-items: flex-start;
+    flex-direction: column;
+    margin-bottom: 24px;
+  }
+
+  .dashboard-header__status {
+    width: 100%;
+  }
+
+  .machines-grid,
+  .dashboard-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .machine-card {
+    min-height: 340px;
+  }
+
+  .dashboard-stat,
+  .dashboard-stat:first-child,
+  .dashboard-stat:nth-child(3),
+  .dashboard-stat:last-child {
+    padding: 0 0 20px;
+    border-right: 0;
+    border-bottom: 1px solid rgba(146, 172, 202, 0.17);
+  }
+
+  .dashboard-stat:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  .dashboard-updates {
+    grid-template-columns: 1fr;
+  }
+
+  .dashboard-updates__hint {
+    grid-column: 1;
+  }
+
+  .appearance-panel {
+    padding: 22px;
+  }
+
+  .theme-option {
+    grid-template-columns: 92px minmax(0, 1fr) 24px;
+  }
+
+  .theme-option__preview {
+    width: 92px;
+  }
+
+  .machine-workspace__topbar {
+    height: 70px;
+    padding: 0 16px;
+  }
+
+  .machine-workspace__logo {
+    width: 135px;
+  }
+
+  .machine-workspace__content {
+    width: calc(100% - 32px);
+    padding-top: 22px;
+  }
+
+  .machine-hero {
+    min-height: auto;
+    padding: 25px 21px;
+  }
+
+  .machine-hero__title-line {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .machine-hero__details {
+    gap: 28px;
+    margin-top: 27px;
+  }
+
+  .machine-summary,
+  .machine-actions-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .machine-actions-section__heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .machine-action-card {
+    min-height: 190px;
+  }
+
+  .flow-header {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 25px 21px;
+  }
+
+  .flow-header__summary {
+    width: 100%;
+  }
+
+  .history-card {
+    grid-template-columns: 1fr;
+    padding: 19px;
+  }
+
+  .history-card__metadata {
+    grid-column: 1;
+    grid-template-columns: 1fr;
+    gap: 13px;
+  }
+
+  .sequence-header {
+    padding: 23px 20px;
+  }
+
+  .sequence-header__controls,
+  .sequence-header__actions {
+    width: 100%;
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .sequence-header__status,
+  .sequence-header__setup,
+  .flow-button {
+    width: 100%;
+  }
+
+  .sequence-freeze-panel {
+    grid-template-columns: 1fr;
+    padding: 18px;
+  }
+
+  .sequence-freeze-panel__icon,
+  .sequence-freeze-panel__content,
+  .sequence-freeze-panel__details,
+  .sequence-freeze-panel__selector,
+  .sequence-freeze-panel > .flow-button,
+  .sequence-freeze-panel__error {
+    grid-column: 1;
+  }
+
+  .sequence-freeze-panel__details {
+    grid-template-columns: 1fr;
+  }
+
+  .sequence-item__layout {
+    grid-template-columns: 42px minmax(0, 1fr);
+    padding: 18px;
+  }
+
+  .sequence-item__drag {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .sequence-item__identity {
+    grid-column: 2;
+  }
+
+  .sequence-item__meta,
+  .sequence-item__control {
+    grid-column: 2;
+  }
+}

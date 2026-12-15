@@ -6,9 +6,10 @@ import type { Machine } from "@/types/machine";
 
 type MachineCardProps = {
   machine: Machine;
-  fila: number;
+  fila: number | "…" | "—";
   status: string;
   progresso: number;
+  atualizado?: number;
   onClick: () => void;
 };
 
@@ -38,6 +39,7 @@ export function MachineCard({
   fila,
   status,
   progresso,
+  atualizado,
   onClick,
 }: MachineCardProps) {
   const theme = machineTheme[machine.id] ?? machineTheme["6064"];
@@ -75,6 +77,9 @@ export function MachineCard({
           <span>peças na fila</span>
         </div>
 
+        <small className="hora-fila">
+          {atualizado ? "Última leitura " + new Date(atualizado).toLocaleTimeString("pt-BR") : "Aguardando leitura"}
+        </small>
         <div className="machine-card__status">
           <span className="machine-card__status-line">
             <span className="machine-card__status-dot" />

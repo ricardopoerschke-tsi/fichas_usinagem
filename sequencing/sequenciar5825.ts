@@ -129,26 +129,6 @@ function calcularJanelaPrazo(prazo?: string): number {
   return Math.floor(dias / JANELA_PRAZO_DIAS_5825);
 }
 
-function calcularFaixaPrazo(prazo?: string): number {
-  const hoje = new Date();
-  hoje.setHours(0, 0, 0, 0);
-
-  const dataPrazo = converterDataPrazo(prazo);
-
-  if (dataPrazo === Number.MAX_SAFE_INTEGER) return 999;
-
-  const diferencaDias = Math.ceil(
-    (dataPrazo - hoje.getTime()) / (1000 * 60 * 60 * 24)
-  );
-
-  if (diferencaDias < 0) return 0; // vencido
-  if (diferencaDias <= 7) return 1;
-  if (diferencaDias <= 15) return 2;
-  if (diferencaDias <= 30) return 3;
-
-  return 4;
-}
-
 function quantidadeNumero(quantidade?: string): number {
   if (!quantidade) return 0;
 

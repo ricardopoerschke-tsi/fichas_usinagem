@@ -1,31 +1,32 @@
+import { gravarFila } from "@/lib/gravarFila";
 import { NextResponse } from "next/server";
-
-const APPS_SCRIPT_URL =
-  "https://script.google.com/macros/s/AKfycbyvwSxdmyuIbsNgJAObKvCl6pvrzG-LCct6XE-UkDMLvLI2TqEBJs45RhBkciejGOJJkw/exec";
-
-const TOKEN = "6064_teste_123";
+import { obterConfiguracaoAppsScript } from "@/lib/appsScriptConfig";
 
 export async function POST(request: Request) {
   try {
-    const { maquinaId, desenhos, pecas } = await request.json();
+    const { url: appsScriptUrl, token } = obterConfiguracaoAppsScript();
+    const { maquinaId, desenhos, pecas, base } = await request.json();
 
-    const response = await fetch(APPS_SCRIPT_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "text/plain;charset=utf-8",
-      },
-      body: JSON.stringify({
-        token: TOKEN,
-        acao: "produzidas",
-        maquinaId,
-        desenhos,
-        pecas,
-      }),
+    return await gravarFila(maquinaId, base, async () => {
+      const response = await fetch(appsScriptUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "text/plain;charset=utf-8",
+        },
+        body: JSON.stringify({
+          token,
+          acao: "produzidas",
+          base,
+          maquinaId,
+          desenhos,
+          pecas,
+        }),
+      });
+
+      const result = await response.json();
+
+      return NextResponse.json(result, { status: result.conflito ? 409 : response.status });
     });
-
-    const result = await response.json();
-
-    return NextResponse.json(result);
   } catch {
     return NextResponse.json(
       {

@@ -1,0 +1,693 @@
+
+const MAQUINAS = {
+  "6064": {
+    fila: "6064",
+    historico: "Historico_6064",
+  },
+  "5825": {
+    fila: "5825",
+    historico: "Historico_5825",
+  },
+  "1572": {
+    fila: "1572",
+    historico: "Historico_1572",
+    proximaFila: "1516",
+  },
+  "1516": {
+    fila: "1516",
+    historico: "Historico_1516",
+  },
+  "725": {
+    fila: "725",
+    historico: "Historico_725",
+  },
+  "5759": {
+    fila: "5759",
+    historico: "Historico_5759",
+    proximaFila: "1516",
+  },
+  "618": {
+    fila: "618",
+    historico: "Historico_618",
+  },
+  "6003": {
+    fila: "6003",
+    historico: "Historico_6003",
+  },
+  "904": {
+    fila: "904",
+    historico: "Historico_904",
+  },
+  "641": {
+    fila: "641",
+    historico: "Historico_641",
+  },
+  "646": {
+    fila: "646",
+    historico: "Historico_646",
+  },
+  "10708": {
+    fila: "10708",
+    historico: "Historico_10708",
+  },
+};
+
+/*
+ * Integração de leitura das fichas individuais apontadas pelos QR Codes.
+ *
+ * 1. Substitua o doPost atual por este doPost.
+ * 2. Acrescente as demais funções deste arquivo ao projeto Apps Script.
+ * 3. Preserve TOKEN, MAQUINAS e as funções existentes.
+ */
+
+function doPost(e) {
+  try {
+    const body = JSON.parse(e.postData.contents);
+
+    const tokenEsperado = obterTokenApi();
+
+if (!tokenEsperado || body.token !== tokenEsperado) {
+  return resposta({ success: false, error: "Token inválido" });
+}
+
+    if (body.acao === "lerFichaQr") {
+      return lerFichaQr(body);
+    }
+
+    if (!body.maquinaId || !MAQUINAS[body.maquinaId]) {
+      return resposta({
+        success: false,
+        error: "Máquina inválida ou não informada",
+      });
+    }
+
+    if (body.acao === "salvarSequencia") {
+      return salvarSequencia(body);
+    }
+
+    if (body.acao === "produzidas") {
+      return moverProduzidas(body);
+    }
+
+    if (body.acao === "adicionarFicha") {
+      return adicionarFicha(body);
+    }
+
+    return resposta({
+      success: false,
+      error: "Ação inválida",
+    });
+  } catch (error) {
+    return resposta({
+      success: false,
+      error: String(error),
+    });
+  }
+}
+
+
+
+function obterTokenApi() {
+  return PropertiesService
+    .getScriptProperties()
+    .getProperty("APPS_SCRIPT_TOKEN") || "";
+}
+
+
+
+
+
+
+function lerFichaQr(body) {
+  const spreadsheetId = extrairSpreadsheetId(body.urlQr);
+
+  if (!spreadsheetId) {
+    return resposta({
+      success: false,
+      error: "O QR Code não contém um link válido do Google Sheets",
+    });
+  }
+
+  let planilha;
+
+  try {
+    planilha = SpreadsheetApp.openById(spreadsheetId);
+  } catch (error) {
+    return resposta({
+      success: false,
+      error: "Não foi possível acessar a planilha da ficha",
+      details: String(error),
+    });
+  }
+
+  const abas = planilha.getSheets();
+
+  if (abas.length === 0) {
+    return resposta({
+      success: false,
+      error: "A planilha da ficha não possui abas",
+    });
+  }
+
+  const aba = abas[0];
+  const valores = aba.getDataRange().getDisplayValues();
+
+  // O modelo atual da ficha ocupa B2:E18. Nas linhas mescladas, o conteúdo
+  // completo fica armazenado na primeira célula da mesclagem (coluna B).
+  const observacaoLinha = valorCelula(valores, "B6");
+  const processoInterno = valorCelula(valores, "B7");
+  const processoExterno = valorCelula(valores, "B8");
+  const novoModelo = normalizarRotulo(processoInterno).startsWith("processo interno");
+
+  const ficha = {
+    quantidadeCorte: valorCelula(valores, "B5") || localizarAbaixo(valores, ["Quant. Corte", "Quantidade Corte"]),
+    quantidade: valorCelula(valores, "C5") || localizarAbaixo(valores, ["Quant. Final", "Quantidade Final"]),
+    material: valorCelula(valores, "D5") || localizarAbaixo(valores, ["Material"]),
+    dimensoes: valorCelula(valores, "E5") || localizarAbaixo(valores, ["Dimensões", "Dimensoes"]),
+    observacoes: novoModelo ? observacaoLinha : localizarAbaixo(valores, ["Observação", "Observacao"]),
+    processoInterno: novoModelo ? processoInterno : "",
+    processoExterno: novoModelo ? processoExterno : "",
+    desenho: valorCelula(valores, "C10") || localizarAbaixo(valores, ["Nº Desenho", "N° Desenho", "No Desenho"]),
+    descricao: valorCelula(valores, "D10") || localizarAbaixo(valores, ["Descrição", "Descricao"]),
+    projeto: valorCelula(valores, "E10") || localizarAbaixo(valores, ["Projeto"]),
+    ordemFabricacao: valorCelula(valores, "C11") || localizarDireita(valores, ["Ordem Fab.", "Ordem Fab", "Ordem Fabricação"]),
+    referencia: valorCelula(valores, "E11") || localizarDireita(valores, ["Referência", "Referencia"]),
+    numeroMaquina: valorCelula(valores, "C12") || localizarDireita(valores, ["Nº Máq.", "N° Máq.", "Nº Maq.", "No Maq."]),
+    secao: valorCelula(valores, "E12") || localizarDireita(valores, ["Seção", "Secao"]),
+    solicitacao: valorCelula(valores, "C13") || localizarDireita(valores, ["Solicitação", "Solicitacao"]),
+    codigoGpp: valorCelula(valores, "E13") || localizarDireita(valores, ["Código GPP", "Codigo GPP"]),
+    materialUrgente: valorCelula(valores, "C14") || localizarDireita(valores, ["Material URG"]),
+    peso: localizarDireita(valores, ["Peso"]),
+    motivo: novoModelo ? valorCelula(valores, "B15") : localizarAbaixo(valores, ["Motivo"]),
+    linkIsfSoft: novoModelo ? valorCelula(valores, "B16") : "",
+    responsavel: valorCelula(valores, "C17") || localizarDireita(valores, ["Responsável", "Responsavel"]),
+    ordemMes: valorCelula(valores, "C3") || localizarDireita(valores, ["MES"]),
+    sap: valorCelula(valores, "E3"),
+    dataSolicitado: valorCelula(valores, "C18") || localizarDireita(valores, ["Data Solicitado", "Data Solicitação"]),
+    prazoUsinagem: valorCelula(valores, "E17") || localizarDireita(valores, ["Data Usinagem", "Prazo Usinagem"]),
+    dataFinal: valorCelula(valores, "E18"),
+    dataEntrada: localizarDireita(valores, ["Data Entrada"]),
+  };
+
+  if (!ficha.desenho && !ficha.referencia && !ficha.ordemMes) {
+    return resposta({
+      success: false,
+      error: "A planilha foi aberta, mas não possui o formato esperado de ficha",
+    });
+  }
+
+  return resposta({
+    success: true,
+    spreadsheetId,
+    tituloPlanilha: planilha.getName(),
+    nomeAba: aba.getName(),
+    ficha,
+  });
+}
+
+function adicionarFicha(body) {
+  const ficha = body.ficha || {};
+  const desenho = String(ficha.desenho || "").trim();
+  const ordemMes = String(ficha.ordemMes || "").trim();
+
+  if (!desenho || !ordemMes) {
+    return resposta({
+      success: false,
+      error: "Desenho e MES são obrigatórios para adicionar a ficha",
+    });
+  }
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const config = MAQUINAS[body.maquinaId];
+  const aba = ss.getSheetByName(config.fila);
+
+  if (!aba || aba.getLastRow() === 0) {
+    return resposta({
+      success: false,
+      error: "Aba da máquina ou cabeçalho não encontrado",
+    });
+  }
+
+  const ultimaColuna = aba.getLastColumn();
+  const cabecalho = aba.getRange(1, 1, 1, ultimaColuna).getDisplayValues()[0];
+  const indiceDesenho = localizarIndiceCabecalho(cabecalho, ["Desenho"]);
+  const indiceOrdemMes = localizarIndiceCabecalho(cabecalho, [
+    "Ordem mes",
+    "Ordem MES",
+    "MES",
+  ]);
+  const indicePrazo = localizarIndiceCabecalho(cabecalho, ["Prazo"]);
+  const indiceProcessos = localizarIndiceCabecalho(cabecalho, ["Processos"]);
+  const indiceUrgente = localizarIndiceCabecalho(cabecalho, ["Urgente"]);
+  const indiceObservacoes = localizarIndiceCabecalho(cabecalho, ["Observações", "Observacoes"]);
+  const prazoUsinagem = String(
+    ficha.prazoUsinagem || ficha.dataEntrada || ""
+  ).trim();
+  const processos = [ficha.processoInterno, ficha.processoExterno]
+    .map((valor) => String(valor || "").trim())
+    .filter(Boolean)
+    .join(" | ");
+  const urgente = String(ficha.materialUrgente || "").trim();
+  const observacoes = [
+    ficha.observacoes,
+    ficha.referencia ? `Referência: ${ficha.referencia}` : "",
+    ficha.codigoGpp ? `Código GPP: ${ficha.codigoGpp}` : "",
+  ]
+    .map((valor) => String(valor || "").trim())
+    .filter(Boolean)
+    .join(" | ");
+
+  if (indiceDesenho < 0 || indiceOrdemMes < 0) {
+    return resposta({
+      success: false,
+      error: "Cabeçalhos Desenho e Ordem mes não encontrados na aba de destino",
+    });
+  }
+
+  if (aba.getLastRow() >= 2) {
+    const existentes = aba
+      .getRange(2, 1, aba.getLastRow() - 1, ultimaColuna)
+      .getDisplayValues();
+
+    const indiceDuplicada = existentes.findIndex((linha) =>
+      String(linha[indiceDesenho]).trim().toUpperCase() === desenho.toUpperCase() &&
+      String(linha[indiceOrdemMes]).trim().toUpperCase() === ordemMes.toUpperCase()
+    );
+
+    if (indiceDuplicada >= 0) {
+      const numeroLinha = indiceDuplicada + 2;
+      let fichaAtualizada = false;
+      fichaAtualizada = atualizarSeNecessario(aba, numeroLinha, indicePrazo, prazoUsinagem, existentes[indiceDuplicada]) || fichaAtualizada;
+      fichaAtualizada = atualizarSeNecessario(aba, numeroLinha, indiceProcessos, processos, existentes[indiceDuplicada]) || fichaAtualizada;
+      fichaAtualizada = atualizarSeNecessario(aba, numeroLinha, indiceUrgente, urgente, existentes[indiceDuplicada]) || fichaAtualizada;
+      fichaAtualizada = atualizarSeNecessario(aba, numeroLinha, indiceObservacoes, observacoes, existentes[indiceDuplicada]) || fichaAtualizada;
+
+      return resposta({
+        success: true,
+        adicionada: false,
+        duplicada: true,
+        atualizada: fichaAtualizada,
+        maquinaId: body.maquinaId,
+        desenho,
+        ordemMes,
+      });
+    }
+  }
+
+  const novaLinha = new Array(ultimaColuna).fill("");
+  definirValorCabecalho(novaLinha, cabecalho, ["Sequência", "Sequencia"], proximaSequencia(aba, cabecalho));
+  definirValorCabecalho(novaLinha, cabecalho, ["Desenho"], desenho);
+  definirValorCabecalho(novaLinha, cabecalho, ["Ordem mes", "Ordem MES", "MES"], ordemMes);
+  definirValorCabecalho(novaLinha, cabecalho, ["Descrição", "Descricao"], ficha.descricao);
+  definirValorCabecalho(novaLinha, cabecalho, ["Quantidade", "Quant."], ficha.quantidade);
+  definirValorCabecalho(novaLinha, cabecalho, ["Material"], ficha.material);
+  definirValorCabecalho(novaLinha, cabecalho, ["Dimensões", "Dimensoes"], ficha.dimensoes);
+  definirValorCabecalho(novaLinha, cabecalho, ["Ordem", "Ordem Fab."], ficha.ordemFabricacao);
+  definirValorCabecalho(novaLinha, cabecalho, ["Prazo"], prazoUsinagem);
+  definirValorCabecalho(novaLinha, cabecalho, ["Processos"], processos);
+  definirValorCabecalho(novaLinha, cabecalho, ["Urgente"], urgente);
+  definirValorCabecalho(novaLinha, cabecalho, ["Observações", "Observacoes"], observacoes);
+
+  aba.getRange(aba.getLastRow() + 1, 1, 1, ultimaColuna).setValues([novaLinha]);
+
+  return resposta({
+    success: true,
+    adicionada: true,
+    duplicada: false,
+    maquinaId: body.maquinaId,
+    desenho,
+    ordemMes,
+  });
+}
+
+function atualizarSeNecessario(aba, numeroLinha, indiceColuna, novoValor, linhaAtual) {
+  const valor = String(novoValor || "").trim();
+
+  if (indiceColuna < 0 || !valor) return false;
+  if (String(linhaAtual[indiceColuna] || "").trim() === valor) return false;
+
+  aba.getRange(numeroLinha, indiceColuna + 1).setValue(valor);
+  return true;
+}
+
+function localizarIndiceCabecalho(cabecalho, aliases) {
+  const procurados = aliases.map(normalizarRotulo);
+
+  return cabecalho.findIndex((valor) =>
+    procurados.includes(normalizarRotulo(valor))
+  );
+}
+
+function definirValorCabecalho(linha, cabecalho, aliases, valor) {
+  const indice = localizarIndiceCabecalho(cabecalho, aliases);
+
+  if (indice >= 0) {
+    linha[indice] = valor === undefined || valor === null ? "" : valor;
+  }
+}
+
+function proximaSequencia(aba, cabecalho) {
+  const indice = localizarIndiceCabecalho(cabecalho, ["Sequência", "Sequencia"]);
+
+  if (indice < 0 || aba.getLastRow() < 2) return 1;
+
+  const sequencias = aba
+    .getRange(2, indice + 1, aba.getLastRow() - 1, 1)
+    .getValues()
+    .flat()
+    .map((valor) => Number(valor))
+    .filter((valor) => Number.isFinite(valor));
+
+  return sequencias.length > 0 ? Math.max(...sequencias) + 1 : 1;
+}
+
+function extrairSpreadsheetId(urlQr) {
+  const texto = String(urlQr || "").trim();
+  const resultado = texto.match(
+    /^https:\/\/docs\.google\.com\/spreadsheets\/d\/([a-zA-Z0-9_-]+)(?:\/|$)/
+  );
+
+  return resultado ? resultado[1] : "";
+}
+
+function valorCelula(valores, enderecoA1) {
+  const resultado = String(enderecoA1 || "").toUpperCase().match(/^([A-Z]+)([0-9]+)$/);
+
+  if (!resultado) return "";
+
+  let coluna = 0;
+  for (const letra of resultado[1]) {
+    coluna = coluna * 26 + letra.charCodeAt(0) - 64;
+  }
+
+  const linha = Number(resultado[2]) - 1;
+  coluna -= 1;
+
+  if (!valores[linha] || coluna < 0 || coluna >= valores[linha].length) return "";
+  return String(valores[linha][coluna] || "").trim();
+}
+
+function localizarAbaixo(valores, rotulos) {
+  const posicao = localizarRotulo(valores, rotulos);
+
+  if (!posicao) return "";
+
+  return primeiroValor(
+    valores,
+    posicao.linha + 1,
+    posicao.coluna,
+    1,
+    "abaixo"
+  );
+}
+
+function localizarDireita(valores, rotulos) {
+  const posicao = localizarRotulo(valores, rotulos);
+
+  if (!posicao) return "";
+
+  return primeiroValor(
+    valores,
+    posicao.linha,
+    posicao.coluna + 1,
+    1,
+    "direita"
+  );
+}
+
+function localizarRotulo(valores, rotulos) {
+  const procurados = rotulos.map(normalizarRotulo);
+
+  for (let linha = 0; linha < valores.length; linha += 1) {
+    for (let coluna = 0; coluna < valores[linha].length; coluna += 1) {
+      const atual = normalizarRotulo(valores[linha][coluna]);
+
+      if (atual && procurados.includes(atual)) {
+        return { linha, coluna };
+      }
+    }
+  }
+
+  return null;
+}
+
+function primeiroValor(valores, linhaInicial, colunaInicial, limite, direcao) {
+  for (let deslocamento = 0; deslocamento < limite; deslocamento += 1) {
+    const linha = direcao === "abaixo"
+      ? linhaInicial + deslocamento
+      : linhaInicial;
+    const coluna = direcao === "direita"
+      ? colunaInicial + deslocamento
+      : colunaInicial;
+
+    if (!valores[linha] || coluna >= valores[linha].length) continue;
+
+    const valor = String(valores[linha][coluna] || "").trim();
+
+    if (valor) return valor;
+  }
+
+  return "";
+}
+
+function normalizarRotulo(valor) {
+  return String(valor || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[º°]/g, "o")
+    .replace(/[^a-zA-Z0-9]+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+
+
+function salvarSequencia(body) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const config = MAQUINAS[body.maquinaId];
+  const aba = ss.getSheetByName(config.fila);
+
+  if (!aba) {
+    return resposta({
+      success: false,
+      error: "Aba da máquina não encontrada",
+    });
+  }
+
+  const dados = aba.getDataRange().getValues();
+  const cabecalho = dados[0];
+  const linhas = dados.slice(1);
+
+  const mapaLinhas = {};
+
+  linhas.forEach((linha, index) => {
+    const desenho = String(linha[1]).trim().toUpperCase();
+
+    if (!desenho) return;
+
+    if (!mapaLinhas[desenho]) {
+      mapaLinhas[desenho] = [];
+    }
+
+    mapaLinhas[desenho].push({
+      linha: linha.slice(0, cabecalho.length),
+      index,
+    });
+  });
+
+  const novaOrdem = [];
+  const usados = {};
+
+  body.sequencia.forEach((item, index) => {
+    const desenho = String(item.desenho).trim().toUpperCase();
+    const lista = mapaLinhas[desenho];
+
+    if (lista && lista.length > 0) {
+      const itemLinha = lista.shift();
+
+      itemLinha.linha[0] = index + 1;
+      novaOrdem.push(itemLinha.linha);
+      usados[itemLinha.index] = true;
+    }
+  });
+
+  linhas.forEach((linha, index) => {
+    if (!usados[index]) {
+      const linhaFila = linha.slice(0, cabecalho.length);
+      linhaFila[0] = novaOrdem.length + 1;
+      novaOrdem.push(linhaFila);
+    }
+  });
+
+  aba.clearContents();
+
+  aba.getRange(1, 1, 1, cabecalho.length).setValues([cabecalho]);
+
+  if (novaOrdem.length > 0) {
+    aba.getRange(2, 1, novaOrdem.length, cabecalho.length).setValues(novaOrdem);
+  }
+
+  return resposta({
+    success: true,
+    maquinaId: body.maquinaId,
+  });
+}
+
+function moverProduzidas(body) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const config = MAQUINAS[body.maquinaId];
+
+  const fila = ss.getSheetByName(config.fila);
+  const historico = ss.getSheetByName(config.historico);
+
+  if (!fila || !historico) {
+    return resposta({
+      success: false,
+      error: "Aba de fila ou histórico não encontrada",
+    });
+  }
+
+  const dados = fila.getDataRange().getValues();
+  const cabecalho = dados[0];
+  const linhas = dados.slice(1);
+
+  const produzidas = body.desenhos.map((d) => String(d).trim().toUpperCase());
+
+  const restantes = [];
+  const moverHistorico = [];
+  const moverProximaFila = [];
+
+  linhas.forEach((linha) => {
+    const linhaFila = linha.slice(0, cabecalho.length);
+    const desenho = String(linhaFila[1]).trim().toUpperCase();
+
+    if (produzidas.includes(desenho)) {
+      moverHistorico.push([
+        ...linhaFila,
+        new Date(),
+      ]);
+
+      moverProximaFila.push(linhaFila);
+    } else {
+      restantes.push(linhaFila);
+    }
+  });
+
+  if (historico.getLastRow() === 0) {
+    historico.appendRow([
+      ...cabecalho,
+      "Data Produção",
+    ]);
+  }
+
+  if (moverHistorico.length > 0) {
+    historico
+      .getRange(
+        historico.getLastRow() + 1,
+        1,
+        moverHistorico.length,
+        moverHistorico[0].length
+      )
+      .setValues(moverHistorico);
+  }
+
+  if (config.proximaFila && moverProximaFila.length > 0) {
+    const proximaFila = ss.getSheetByName(config.proximaFila);
+
+    if (!proximaFila) {
+      return resposta({
+        success: false,
+        error: `Aba ${config.proximaFila} não encontrada`,
+      });
+    }
+
+    garantirCabecalho(proximaFila, cabecalho);
+
+    const linhasProximaFila = prepararLinhasParaProximaFila(
+      proximaFila,
+      cabecalho,
+      moverProximaFila
+    );
+
+    if (linhasProximaFila.length > 0) {
+      proximaFila
+        .getRange(
+          proximaFila.getLastRow() + 1,
+          1,
+          linhasProximaFila.length,
+          cabecalho.length
+        )
+        .setValues(linhasProximaFila);
+    }
+  }
+
+  fila.clearContents();
+
+  fila.getRange(1, 1, 1, cabecalho.length).setValues([cabecalho]);
+
+  if (restantes.length > 0) {
+    fila
+      .getRange(
+        2,
+        1,
+        restantes.length,
+        restantes[0].length
+      )
+      .setValues(restantes);
+  }
+
+  return resposta({
+    success: true,
+    maquinaId: body.maquinaId,
+    movidas: moverHistorico.length,
+    enviadasProximaFila: config.proximaFila ? moverProximaFila.length : 0,
+  });
+}
+
+function garantirCabecalho(aba, cabecalho) {
+  if (aba.getLastRow() === 0) {
+    aba.getRange(1, 1, 1, cabecalho.length).setValues([cabecalho]);
+    return;
+  }
+
+  const primeiraLinha = aba
+    .getRange(1, 1, 1, cabecalho.length)
+    .getValues()[0];
+
+  const temCabecalho = primeiraLinha.some((celula) => String(celula).trim() !== "");
+
+  if (!temCabecalho) {
+    aba.getRange(1, 1, 1, cabecalho.length).setValues([cabecalho]);
+  }
+}
+
+function prepararLinhasParaProximaFila(aba, cabecalho, linhas) {
+  const ultimaLinha = aba.getLastRow();
+
+  let proximaSequencia = 1;
+
+  if (ultimaLinha >= 2) {
+    const sequencias = aba
+      .getRange(2, 1, ultimaLinha - 1, 1)
+      .getValues()
+      .flat()
+      .map((valor) => Number(valor))
+      .filter((valor) => !Number.isNaN(valor));
+
+    if (sequencias.length > 0) {
+      proximaSequencia = Math.max(...sequencias) + 1;
+    }
+  }
+
+  return linhas.map((linha, index) => {
+    const novaLinha = linha.slice(0, cabecalho.length);
+    novaLinha[0] = proximaSequencia + index;
+    return novaLinha;
+  });
+}
+
+function resposta(obj) {
+  return ContentService
+    .createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
