@@ -49,6 +49,15 @@ export function useFilas() {
     setEstados((atual) => ({ ...atual, [id]: alterarFila(atual[id], acao) }));
   }, []);
 
+  function adicionarQR(id: string, peca: Peca) {
+    // Uma resposta iniciada antes da gravação pode trazer a fila antiga.
+    const maquina = machines.find(m => m.id === id);
+    if (!maquina || !estados[id]) return false;
+    pendentes.current.delete(maquina.apiFila);
+    atualizarFila(id, { tipo: "adicionar", peca });
+    return true;
+  }
+
   const carregar = useCallback((machine: Machine, historico = false, renovar = false) => {
     const url = historico ? machine.apiHistorico : machine.apiFila;
     const anterior = pendentes.current.get(url);
@@ -183,5 +192,5 @@ export function useFilas() {
     void carregar(machine, true, true);
   }
 
-  return { estados, horarios, conflitos, recarregar, atualizarPainel, carregarProducao, filas, pendentesDeSalvar, historicos, erros, abrirMaquina, atualizarFila, atualizarHistorico, carregando };
+  return { estados, horarios, conflitos, recarregar, atualizarPainel, carregarProducao, filas, pendentesDeSalvar, historicos, erros, abrirMaquina, atualizarFila, atualizarHistorico, carregando, adicionarQR };
 }

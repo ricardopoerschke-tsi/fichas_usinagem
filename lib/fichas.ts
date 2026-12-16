@@ -4,7 +4,7 @@ type LinhaApi = Partial<Peca> &
   Record<string, string | number | boolean | null | undefined>;
 
 export async function carregarFichas(url: string, historico = false): Promise<Peca[]> {
-  const response = await fetch(url);
+  const response = await fetch(url, { cache: "no-store" });
   const data = await response.json();
   if (!response.ok || !Array.isArray(data)) {
     throw new Error(data?.error || "Resposta inválida da planilha");

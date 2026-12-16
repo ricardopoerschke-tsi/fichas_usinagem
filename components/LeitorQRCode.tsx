@@ -13,7 +13,6 @@ interface LeitorQRCodeProps {
 export default function LeitorQRCode({ onScanSuccess }: LeitorQRCodeProps) {
   const leitorId = `leitor-qr-${useId().replace(/:/g, "")}`;
   const callbackRef = useRef(onScanSuccess);
-  const leituraConcluidaRef = useRef(false);
   const [erroCamera, setErroCamera] = useState("");
 
   useEffect(() => {
@@ -63,7 +62,7 @@ export default function LeitorQRCode({ onScanSuccess }: LeitorQRCodeProps) {
         await scanner.start(
           { facingMode: "environment" },
           {
-            fps: 8,
+            fps: 15,
             disableFlip: true,
             videoConstraints: {
               facingMode: { ideal: "environment" },
@@ -71,15 +70,8 @@ export default function LeitorQRCode({ onScanSuccess }: LeitorQRCodeProps) {
               height: { ideal: 720 },
             },
           },
-          async (decodedText) => {
-            if (leituraConcluidaRef.current) return;
-
-            leituraConcluidaRef.current = true;
-            await encerrarScanner();
-
-            if (componenteAtivo) {
-              callbackRef.current(decodedText);
-            }
+          (decodedText) => {
+            if (componenteAtivo) callbackRef.current(decodedText);
           },
           () => {
             // A ausência de um QR Code em um quadro é esperada durante a leitura.

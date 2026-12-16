@@ -1,233 +1,142 @@
-import { useState, useEffect, useRef } from "react";
-import { type Peca } from "@/types/peca";
-import { type Machine } from "@/types/machine";
-import { type Pagina } from "@/types/painel";
-import { extrairLargura } from "@/lib/fichas";
+import { useState, useEffect, useRef, useEffectEvent } from "react";
+import type { Peca } from "@/types/peca";
+import { notificar } from "@/lib/notificar";
 
-type FichaQRCode = {
-  quantidadeCorte: string;
-  quantidade: string;
-  material: string;
-  dimensoes: string;
-  observacoes: string;
-  desenho: string;
-  descricao: string;
-  projeto: string;
-  ordemFabricacao: string;
-  referencia: string;
-  numeroMaquina: string;
-  secao: string;
-  solicitacao: string;
-  codigoGpp: string;
-  materialUrgente: string;
-  peso: string;
-  motivo: string;
-  responsavel: string;
-  ordemMes: string;
-  dataSolicitado: string;
-  prazoUsinagem: string;
-  dataEntrada: string;
+type Leitura = {
+  id: string;
+  maquinaId: string;
+  codigo: string;
+  lote: string;
+  numero: number;
+  criada: number;
+  status: "Enviando" | "Pendente" | "Adicionada" | "Já lida" | "Erro" | "Não enviada";
+  detalhe: string;
+  peca?: Peca;
 };
 
-export function useLeitorQRCode(
-  maquinaSelecionada: Machine,
-  setPagina: (pagina: Pagina) => void,
-  adicionar: (peca: Peca) => void,
-) {
-  const [conteudoQRCode, setConteudoQRCode] = useState("");
-  const [sessaoLeitor, setSessaoLeitor] = useState(0);
-  const [fichaQRCode, setFichaQRCode] = useState<FichaQRCode | null>(null);
-  const [carregandoFichaQRCode, setCarregandoFichaQRCode] = useState(false);
-  const [erroFichaQRCode, setErroFichaQRCode] = useState("");
-  const [statusAdicaoQRCode, setStatusAdicaoQRCode] = useState<
-    "" | "salvando" | "adicionada" | "duplicada" | "atualizada" | "erro"
-  >("");
-  const [erroAdicaoQRCode, setErroAdicaoQRCode] = useState("");
-  const [contadoresLeitura, setContadoresLeitura] = useState({
-    adicionadas: 0,
-    duplicadas: 0,
-    erros: 0,
+const prefixo = "usinagem:qr:v1:";
+
+async function enviar(dados: object) {
+  const resposta = await fetch("/api/fichas/lotes", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(dados),
+    signal: AbortSignal.timeout(10000),
   });
-  const proximaLeituraRef = useRef<number | null>(null);
+  const resultado = await resposta.json();
+  if (!resposta.ok) throw new Error(resultado.error || "Falha no envio");
+  return resultado;
+}
+
+export function falhou(item: Leitura) {
+  return item.status === "Erro" || item.status === "Não enviada";
+}
+
+export function emAndamento(item: Leitura) {
+  return item.status === "Enviando" || item.status === "Pendente";
+}
+
+export function useLeitorQRCode(adicionar: (id: string, peca: Peca) => boolean) {
+  const [leituras, setLeituras] = useState<Leitura[]>([]);
+  const [offline, setOffline] = useState(false);
+  const envios = useRef(Promise.resolve());
+
+  function registrar(item: Leitura) {
+    try {
+      if (emAndamento(item) || falhou(item)) {
+        localStorage.setItem(prefixo + item.id, JSON.stringify(item));
+      } else localStorage.removeItem(prefixo + item.id);
+    } catch {
+      notificar("Não foi possível guardar o acompanhamento das fichas neste celular.");
+    }
+    setLeituras(lista => lista.some(l => l.id === item.id)
+      ? lista.map(l => l.id === item.id ? item : l)
+      : [...lista, item]);
+  }
+
+  function enviarFicha(item: Leitura) {
+    registrar({ ...item, status: "Enviando", detalhe: "" });
+    envios.current = envios.current.then(async () => {
+      try {
+        const resposta = await enviar({ id: item.id, maquinaId: item.maquinaId, codigo: item.codigo });
+        if (!resposta.recebido) throw new Error("Envio sem confirmação");
+        registrar({ ...item, status: "Pendente", detalhe: "" });
+      } catch (erro) {
+        registrar({ ...item, status: "Não enviada", detalhe: erro instanceof Error ? erro.message : "Sem confirmação" });
+      }
+    });
+  }
 
   useEffect(() => {
-    return () => {
-      if (proximaLeituraRef.current !== null) {
-        window.clearTimeout(proximaLeituraRef.current);
-      }
-    };
+    try {
+      const anteriores: Leitura[] = Object.keys(localStorage)
+        .filter(chave => chave.startsWith(prefixo))
+        .map(chave => JSON.parse(localStorage.getItem(chave)!));
+      anteriores.sort((a, b) => a.criada - b.criada);
+      const timer = window.setTimeout(() => {
+        for (const item of anteriores) {
+          registrar(item.status === "Enviando"
+            ? { ...item, status: "Não enviada", detalhe: "Envio interrompido. Confirme novamente." }
+            : item);
+        }
+      }, 0);
+      return () => window.clearTimeout(timer);
+    } catch {
+      notificar("Não foi possível recuperar as leituras anteriores.");
+    }
   }, []);
 
-  function reiniciarLeitorQRCode() {
-    if (proximaLeituraRef.current !== null) {
-      window.clearTimeout(proximaLeituraRef.current);
-      proximaLeituraRef.current = null;
-    }
-
-    setConteudoQRCode("");
-    setFichaQRCode(null);
-    setErroFichaQRCode("");
-    setCarregandoFichaQRCode(false);
-    setStatusAdicaoQRCode("");
-    setErroAdicaoQRCode("");
-    setSessaoLeitor((atual) => atual + 1);
-  }
-
-  function agendarProximaLeitura() {
-    if (proximaLeituraRef.current !== null) {
-      window.clearTimeout(proximaLeituraRef.current);
-    }
-
-    proximaLeituraRef.current = window.setTimeout(() => {
-      proximaLeituraRef.current = null;
-      reiniciarLeitorQRCode();
-    }, 1200);
-  }
-
-  function encerrarLoteQRCode() {
-    reiniciarLeitorQRCode();
-    setPagina("maquina");
-  }
-
-  function vibrarLeitura(tipo: "sucesso" | "duplicada" | "erro") {
-    if (!("vibrate" in navigator)) return;
-
-    const padrao =
-      tipo === "sucesso"
-        ? 80
-        : tipo === "duplicada"
-          ? [60, 70, 60]
-          : [180, 90, 180];
-
-    navigator.vibrate(padrao);
-  }
-
-  async function processarQRCode(texto: string) {
-    let fichaFoiCarregada = false;
-
-    setConteudoQRCode(texto);
-    setFichaQRCode(null);
-    setErroFichaQRCode("");
-    setCarregandoFichaQRCode(true);
-    setStatusAdicaoQRCode("");
-    setErroAdicaoQRCode("");
-
+  const consultar = useEffectEvent(async () => {
+    const pendentes = leituras.filter(l => l.status === "Pendente");
+    if (!pendentes.length) return;
     try {
-      const response = await fetch("/api/fichas/qrcode", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ urlQr: texto }),
-      });
-      const result = await response.json();
-
-      if (!response.ok || !result?.success || !result?.ficha) {
-        throw new Error(result?.error || "Não foi possível carregar a ficha");
+      const respostas: Leitura[] = await enviar({ ids: pendentes.map(l => l.id) });
+      setOffline(false);
+      let concluidas = 0;
+      for (const item of pendentes) {
+        const resposta = respostas.find(r => r.id === item.id);
+        if (!resposta || resposta.status === "Pendente") continue;
+        if (resposta.peca && !adicionar(item.maquinaId, resposta.peca)) continue;
+        if (resposta.status !== "Erro") concluidas++;
+        registrar({ ...item, ...resposta });
+        if (resposta.status === "Erro") navigator.vibrate?.([150, 80, 150]);
       }
-
-      const ficha = result.ficha as FichaQRCode;
-      fichaFoiCarregada = true;
-      setFichaQRCode(ficha);
-      setStatusAdicaoQRCode("salvando");
-
-      const responseAdicao = await fetch("/api/fichas/adicionar", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          maquinaId: maquinaSelecionada.id,
-          ficha,
-        }),
-      });
-      const resultadoAdicao = await responseAdicao.json();
-
-      if (!responseAdicao.ok || !resultadoAdicao?.success) {
-        throw new Error(
-          resultadoAdicao?.error || "Não foi possível adicionar a ficha à fila"
-        );
+      if (concluidas === pendentes.length) {
+        notificar("Processamento das fichas concluído.", true);
       }
-
-      if (resultadoAdicao.duplicada) {
-        setStatusAdicaoQRCode(
-          resultadoAdicao.atualizada ? "atualizada" : "duplicada"
-        );
-        vibrarLeitura("duplicada");
-        setContadoresLeitura((atual) => ({
-          ...atual,
-          duplicadas: atual.duplicadas + 1,
-        }));
-        agendarProximaLeitura();
-      } else {
-        setStatusAdicaoQRCode("adicionada");
-        vibrarLeitura("sucesso");
-        setContadoresLeitura((atual) => ({
-          ...atual,
-          adicionadas: atual.adicionadas + 1,
-        }));
-        agendarProximaLeitura();
-
-        adicionar({
-          desenho: ficha.desenho,
-          descricao: ficha.descricao,
-          dimensoes: ficha.dimensoes,
-          largura: extrairLargura(ficha.dimensoes),
-          prazo: ficha.prazoUsinagem || ficha.dataEntrada,
-          quantidade: ficha.quantidade,
-          ordem: ficha.ordemFabricacao,
-          ordemMes: ficha.ordemMes,
-          observacoes: [
-            ficha.observacoes,
-            ficha.referencia ? `Referência: ${ficha.referencia}` : "",
-          ]
-            .filter(Boolean)
-            .join(" | "),
-          material: ficha.material,
-          urgente: Boolean(ficha.materialUrgente.trim()) &&
-            normalizarTexto(ficha.materialUrgente) !== "nao se aplica",
-        });
-      }
-    } catch (error) {
-      const mensagem =
-        error instanceof Error ? error.message : "Não foi possível carregar a ficha";
-
-      if (fichaFoiCarregada) {
-        setStatusAdicaoQRCode("erro");
-        setErroAdicaoQRCode(mensagem);
-      } else {
-        setErroFichaQRCode(mensagem);
-      }
-
-      setContadoresLeitura((atual) => ({
-        ...atual,
-        erros: atual.erros + 1,
-      }));
-      vibrarLeitura("erro");
-    } finally {
-      setCarregandoFichaQRCode(false);
+    } catch {
+      setOffline(true);
     }
+  });
+
+  useEffect(() => {
+    let ativo = true;
+    let timer: number;
+    async function acompanhar() {
+      await consultar();
+      if (ativo) timer = window.setTimeout(acompanhar, 1500);
+    }
+    timer = window.setTimeout(acompanhar, 500);
+    return () => { ativo = false; window.clearTimeout(timer); };
+  }, []);
+
+  function repetir(item: Leitura) {
+    if (item.status === "Não enviada") return enviarFicha(item);
+    descartar(item);
+    enviarFicha({ ...item, id: crypto.randomUUID() });
   }
 
-  return {
-    conteudoQRCode,
-    sessaoLeitor,
-    fichaQRCode,
-    carregandoFichaQRCode,
-    erroFichaQRCode,
-    statusAdicaoQRCode,
-    erroAdicaoQRCode,
-    contadoresLeitura,
-    reiniciarLeitorQRCode,
-    encerrarLoteQRCode,
-    processarQRCode,
-  };
+  function descartar(item: Leitura) {
+    try { localStorage.removeItem(prefixo + item.id); } catch { /* Apenas na memória. */ }
+    setLeituras(lista => lista.filter(l => l.id !== item.id));
+  }
+
+  function capturar(maquinaId: string, lote: string, codigo: string, numero: number) {
+    enviarFicha({ id: crypto.randomUUID(), maquinaId, lote, codigo, numero, criada: Date.now(), status: "Enviando", detalhe: "" });
+    navigator.vibrate?.(55);
+  }
+
+  return { leituras, offline, repetir, descartar, capturar };
 }
 
-function normalizarTexto(valor: string) {
-  return valor
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .trim()
-    .toLowerCase();
-}
+export type ControleQR = ReturnType<typeof useLeitorQRCode>;

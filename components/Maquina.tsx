@@ -1,3 +1,4 @@
+import { emAndamento, type ControleQR } from "@/hooks/useLeitorQRCode";
 import type { Alteracao, Fila } from "@/lib/rascunho";
 import Image from "next/image";
 import { ArrowLeft, ListChecks, Edit3, Eye, PlusCircle, History, CheckCircle2 } from "lucide-react";
@@ -14,9 +15,10 @@ import { Sequencia } from "./Sequencia";
 
 const AdicionarFichas = dynamic(() => import("./AdicionarFichas"), { ssr: false });
 
-export function Maquina({ maquina, pagina, setPagina, fila, recarregar, alterar,
+export function Maquina({ maquina, qr, pagina, setPagina, fila, recarregar, alterar,
   historico, atualizarHistorico, erroHistorico, setupAtual, setSetupAtual }: {
   maquina: Machine;
+  qr: ControleQR;
   pagina: Pagina;
   setPagina: (pagina: Pagina) => void;
   fila: Fila;
@@ -33,10 +35,11 @@ export function Maquina({ maquina, pagina, setPagina, fila, recarregar, alterar,
     maquina, fila, alterar, setupAtual, setPagina, atualizarHistorico, recarregar
   );
   const { criarSequencia } = controle;
+  const processando = qr.leituras.some(item => item.maquinaId === maquina.id && emAndamento(item));
 
   if (pagina === "adicionarFichas") {
     return <AdicionarFichas maquinaSelecionada={maquina} setPagina={setPagina}
-      adicionar={(peca) => alterar({ tipo: "adicionar", peca })} />;
+      qr={qr} />;
   }
 
   if (pagina === "historico") {
@@ -56,6 +59,7 @@ export function Maquina({ maquina, pagina, setPagina, fila, recarregar, alterar,
       <div className="machine-workspace__topbar">
         <button
           type="button"
+          disabled={controle.gravando}
           onClick={() => setPagina("home")}
           className="machine-back-button"
         >
@@ -115,6 +119,7 @@ export function Maquina({ maquina, pagina, setPagina, fila, recarregar, alterar,
               <p>Defina o setup usado no sequenciamento.</p>
               <select
                 id="setup-atual"
+                disabled={controle.gravando}
                 value={setupAtual}
                 onChange={(event) =>
                   setSetupAtual(event.target.value as Setup)
@@ -165,12 +170,14 @@ export function Maquina({ maquina, pagina, setPagina, fila, recarregar, alterar,
               icon={<PlusCircle />}
               title="Adicionar fichas"
               description="Ler o QR Code da ficha com a câmera."
-              onClick={() => setPagina("adicionarFichas")}
+              onClick={controle.gravando ? undefined : () => setPagina("adicionarFichas")}
             />
-            <ActionCard icon={<ListChecks />} title="Criar sequência" description="Gerar sugestão usando setup, urgência e prazo." onClick={criarSequencia} />
-            <ActionCard icon={<Edit3 />} title="Editar sequência" description="Arrastar peças para ajustar posição." onClick={() => setPagina("editarSequencia")} />
-            <ActionCard icon={<Eye />} title="Ver sequência" description="Selecionar produzidas e consultar fila." onClick={() => setPagina("verSequencia")} />
-            <ActionCard icon={<History />} title="Histórico" description="Consultar peças produzidas." onClick={() => setPagina("historico")} />
+            <ActionCard icon={<ListChecks />} title={controle.gravando ? "Buscando fichas…" : "Criar sequência"}
+              description={processando ? "Disponível após salvar as fichas desta máquina." : "Gerar sugestão usando setup, urgência e prazo."}
+              onClick={processando || controle.gravando ? undefined : criarSequencia} />
+            <ActionCard icon={<Edit3 />} title="Editar sequência" description="Arrastar peças para ajustar posição." onClick={controle.gravando ? undefined : () => setPagina("editarSequencia")} />
+            <ActionCard icon={<Eye />} title="Ver sequência" description="Selecionar produzidas e consultar fila." onClick={controle.gravando ? undefined : () => setPagina("verSequencia")} />
+            <ActionCard icon={<History />} title="Histórico" description="Consultar peças produzidas." onClick={controle.gravando ? undefined : () => setPagina("historico")} />
           </div>
         </section>
 

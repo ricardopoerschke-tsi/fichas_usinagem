@@ -15,6 +15,7 @@
 
 # next.js
 /.next/
+/.fila-qr/
 /out/
 
 # production

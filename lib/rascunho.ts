@@ -4,6 +4,7 @@ import { obterChavePeca } from "../sequencing/congelamento";
 export type Fila = { atual: Peca[]; salva: Peca[]; pendente: boolean; anteriores: Peca[][]; proximas: Peca[][] };
 export type Alteracao =
   | { tipo: "carregar" | "editar" | "salvar"; pecas: Peca[] }
+  | { tipo: "gerar"; base: Peca[]; pecas: Peca[] }
   | { tipo: "desfazer" | "refazer" | "limparHistorico" }
   | { tipo: "adicionar"; peca: Peca }
   | { tipo: "produzir"; chaves: Set<string> };
@@ -25,6 +26,10 @@ export function alterarFila(fila: Fila | undefined, acao: Alteracao): Fila {
   if (!fila) throw new Error("Fila ainda não carregada");
 
   switch (acao.tipo) {
+    case "gerar": {
+      const atualizada = comparar(atualizarOrdemComBase(fila, acao.base), acao.base);
+      return alterarFila(atualizada, { tipo: "editar", pecas: acao.pecas });
+    }
     case "editar":
       if (!comparar(acao.pecas, fila.atual).pendente) return fila;
       return {
@@ -49,12 +54,29 @@ export function alterarFila(fila: Fila | undefined, acao: Alteracao): Fila {
       // Outra edição pode ter ocorrido enquanto a requisição estava em andamento.
       return comparar(fila.atual, acao.pecas);
     case "adicionar":
+      if (fila.salva.some(peca => obterChavePeca(peca) === obterChavePeca(acao.peca))) return fila;
       return comparar([...fila.atual, acao.peca], [...fila.salva, acao.peca]);
     case "produzir": {
       const manter = (peca: Peca) => !acao.chaves.has(obterChavePeca(peca));
       return comparar(fila.atual.filter(manter), fila.salva.filter(manter));
     }
   }
+}
+
+export function atualizarOrdemComBase(fila: Fila, base: Peca[]): Peca[] {
+  if (!fila.pendente) return base;
+
+  const restantes = new Map(base.map(peca => [obterChavePeca(peca), peca]));
+  if (restantes.size !== base.length) return base;
+
+  const atualizadas = fila.atual.flatMap(peca => {
+    const chave = obterChavePeca(peca);
+    const atualizada = restantes.get(chave);
+    restantes.delete(chave);
+    return atualizada ? [atualizada] : [];
+  });
+
+  return [...atualizadas, ...restantes.values()];
 }
 
 // Guarda somente os identificadores e a ordem, sem copiar as fichas da planilha.

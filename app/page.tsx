@@ -8,16 +8,21 @@ import { Configuracoes } from "@/components/Configuracoes";
 import { Painel } from "@/components/Painel";
 import { Maquina } from "@/components/Maquina";
 import { useFilas } from "@/hooks/useFilas";
+import { useLeitorQRCode, emAndamento, falhou } from "@/hooks/useLeitorQRCode";
 
 export default function Sequenciador() {
   const [setupAtual, setSetupAtual] = useState<Setup>("morsa");
   const {
     estados, horarios, conflitos, recarregar, atualizarPainel, carregarProducao,
     filas, historicos, abrirMaquina, atualizarFila, atualizarHistorico,
-    erros, carregando, pendentesDeSalvar,
+    erros, carregando, pendentesDeSalvar, adicionarQR,
   } = useFilas();
+  const qr = useLeitorQRCode(adicionarQR);
+  const enviando = qr.leituras.some(item => item.status === "Enviando");
+  const pendentes = qr.leituras.filter(emAndamento);
+  const falhas = qr.leituras.filter(falhou);
   const { pagina, maquina, abrir, setPagina } = useNavegacao(
-    abrirMaquina, pendentesDeSalvar.length > 0
+    abrirMaquina, pendentesDeSalvar.length > 0 || enviando
   );
 
   function renderizarTela() {
@@ -52,9 +57,19 @@ export default function Sequenciador() {
         </main>
       );
     }
+    if ((pagina === "editarSequencia" || pagina === "verSequencia") &&
+        pendentes.some(item => item.maquinaId === maquina.id)) {
+      return (
+        <main className="machine-workspace">
+          <button className="machine-back-button" onClick={() => setPagina("maquina")}>Voltar</button>
+          <p role="status">A sequência será exibida quando as fichas desta máquina forem processadas.</p>
+        </main>
+      );
+    }
     return (
       <Maquina
         key={maquina.id}
+        qr={qr}
         maquina={maquina}
         pagina={pagina}
         setPagina={setPagina}
@@ -73,6 +88,27 @@ export default function Sequenciador() {
   return (
     <>
       <Notificacoes />
+      {pagina !== "adicionarFichas" && (pendentes.length > 0 || falhas.length > 0) && (
+        <aside className="qr-progress" role="status">
+          {pendentes.length > 0 && (
+            <strong>
+              {enviando ? "Enviando ao computador. Mantenha a página aberta."
+                : qr.offline ? "Sem conexão para consultar o andamento."
+                : "O computador está salvando. Pode fechar a página."}
+              {" "}Pendentes ({pendentes.length}) · Máquina {Array.from(new Set(pendentes.map(l => l.maquinaId))).join(", ")}
+            </strong>
+          )}
+          {falhas.map(item => (
+            <div key={item.id}>
+              Máquina {item.maquinaId} · Ficha {item.numero} · {item.status} · {item.detalhe}
+              <button onClick={() => qr.repetir(item)}>Tentar novamente</button>
+              <button onClick={() => {
+                if (window.confirm("Remover este aviso sem reenviar a ficha?")) qr.descartar(item);
+              }}>Dispensar</button>
+            </div>
+          ))}
+        </aside>
+      )}
       {pendentesDeSalvar.length > 0 && (
         <aside className="aviso-rascunho" role="status">
           <strong>Sequência não salva</strong>

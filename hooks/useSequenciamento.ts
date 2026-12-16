@@ -1,4 +1,5 @@
-import type { Alteracao, Fila } from "@/lib/rascunho";
+import { atualizarOrdemComBase, type Alteracao, type Fila } from "@/lib/rascunho";
+import { carregarFichas } from "@/lib/fichas";
 import { formatarDataHoje } from "@/lib/data";
 import { notificar } from "@/lib/notificar";
 import { useRef, useState } from "react";
@@ -47,6 +48,19 @@ export function useSequenciamento(
   const [referenciaParaCongelar, setReferenciaParaCongelar] = useState("");
 
   function criarSequencia() {
+    return executar(async () => {
+      let base: Peca[];
+      try {
+        base = await carregarFichas(maquinaSelecionada.apiFila);
+      } catch {
+        notificar("Não foi possível buscar as fichas atualizadas. Tente gerar a sequência novamente.");
+        return;
+      }
+      gerarSequencia(base);
+    });
+  }
+
+  function gerarSequencia(base: Peca[]) {
     const sequenciador =
       sequencingStrategies[
       maquinaSelecionada.id as keyof typeof sequencingStrategies
@@ -54,7 +68,7 @@ export function useSequenciamento(
 
     const hoje = formatarDataHoje();
     const resultado = sequenciarRespeitandoCongelamento(
-      sequencia,
+      atualizarOrdemComBase(fila, base),
       congelamento,
       (parteLivre) =>
         sequenciador ? sequenciador(parteLivre, setupAtual) : parteLivre
@@ -73,7 +87,7 @@ export function useSequenciamento(
       dataSequenciamento: peca.dataSequenciamento || hoje,
     }));
 
-    alterar({ tipo: "editar", pecas: novaSequencia });
+    alterar({ tipo: "gerar", base, pecas: novaSequencia });
     setPagina("editarSequencia");
   }
 

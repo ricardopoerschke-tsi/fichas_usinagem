@@ -42,6 +42,7 @@ export async function POST(request: Request) {
         ficha,
       }),
       cache: "no-store",
+      signal: AbortSignal.timeout(45000),
     });
 
     const responseText = await response.text();

@@ -1,3 +1,21 @@
+.qr-progress {
+  padding: 12px 16px;
+  background: #123955;
+  color: white;
+  font-size: 14px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.qr-progress button {
+  margin: 5px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: white;
+  color: #123955;
+  cursor: pointer;
+}
+
 .qr-workspace__content {
   padding-top: 28px;
 }
@@ -14,7 +32,7 @@
 
 .qr-batch-summary {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 9px;
   margin-bottom: 14px;
 }
@@ -22,7 +40,7 @@
 .qr-batch-summary > span {
   display: grid;
   gap: 3px;
-  padding: 10px;
+  padding: 10px 2px;
   border: 1px solid rgba(139, 167, 201, 0.16);
   border-radius: 10px;
   color: #8094aa;
@@ -35,6 +53,35 @@
   color: #fff;
   font-size: 19px;
   line-height: 1;
+}
+
+.qr-live {
+  position: relative;
+}
+
+.qr-flash {
+  position: absolute;
+  inset: 0;
+  border: 6px solid #42e692;
+  border-radius: 14px;
+  pointer-events: none;
+  animation: qr-capture 450ms forwards;
+}
+
+@keyframes qr-capture {
+  60% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+.qr-count {
+  margin: 12px 0 0;
+  text-align: center;
+  font-weight: 700;
+  color: #42e692;
+}
+
+html[data-theme="light"] .qr-count {
+  color: #086745;
 }
 
 .qr-reader__camera {

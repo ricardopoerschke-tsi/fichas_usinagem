@@ -1,36 +1,41 @@
 import Image from "next/image";
-import { ArrowLeft, AlertTriangle, CheckCircle2 } from "lucide-react";
-import { type Peca } from "@/types/peca";
+import { ArrowLeft } from "lucide-react";
+import { useRef, useState } from "react";
 import { type Machine } from "@/types/machine";
 import { type Pagina } from "@/types/painel";
 import LeitorQRCode from "@/components/LeitorQRCode";
-import { useLeitorQRCode } from "@/hooks/useLeitorQRCode";
+import { type ControleQR, falhou, emAndamento } from "@/hooks/useLeitorQRCode";
 
-export default function AdicionarFichas({ maquinaSelecionada, setPagina, adicionar }: {
+export default function AdicionarFichas({ maquinaSelecionada, setPagina, qr }: {
   maquinaSelecionada: Machine;
   setPagina: (pagina: Pagina) => void;
-  adicionar: (peca: Peca) => void;
+  qr: ControleQR;
 }) {
-  const {
-    conteudoQRCode,
-    sessaoLeitor,
-    fichaQRCode,
-    carregandoFichaQRCode,
-    erroFichaQRCode,
-    statusAdicaoQRCode,
-    erroAdicaoQRCode,
-    contadoresLeitura,
-    reiniciarLeitorQRCode,
-    encerrarLoteQRCode,
-    processarQRCode,
-  } = useLeitorQRCode(maquinaSelecionada, setPagina, adicionar);
+  const [lote] = useState(() => crypto.randomUUID());
+  const codigos = useRef(new Set<string>());
+  const leituras = qr.leituras.filter(item => item.lote === lote);
+  const erros = leituras.filter(falhou);
+  const pendentes = leituras.filter(emAndamento).length;
+  const enviando = leituras.some(item => item.status === "Enviando");
+  const ultima = leituras.findLast(item => !emAndamento(item) && !falhou(item));
+
+  function processarQRCode(texto: string) {
+    const codigo = texto.trim();
+    if (!codigo || codigos.current.has(codigo)) return;
+    codigos.current.add(codigo);
+    qr.capturar(maquinaSelecionada.id, lote, codigo, codigos.current.size);
+  }
+
+  function encerrarLoteQRCode() {
+    if (!enviando) setPagina("maquina");
+  }
 
   return (
     <div className="machine-workspace" data-machine={maquinaSelecionada.id}>
       <div className="machine-workspace__topbar">
         <button
           type="button"
-          disabled={carregandoFichaQRCode} onClick={encerrarLoteQRCode}
+          disabled={enviando} onClick={encerrarLoteQRCode}
           className="machine-back-button"
         >
           <ArrowLeft size={19} />
@@ -52,7 +57,7 @@ export default function AdicionarFichas({ maquinaSelecionada, setPagina, adicion
             <span className="flow-header__eyebrow">Adicionar fichas</span>
             <h1>Leitura rápida de fichas</h1>
             <p>
-              A próxima leitura abre automaticamente após cada resultado.
+              Passe uma ficha por vez. Troque assim que o contador subir.
             </p>
           </div>
           <div className="flow-header__summary">
@@ -63,98 +68,40 @@ export default function AdicionarFichas({ maquinaSelecionada, setPagina, adicion
 
         <section className="qr-panel">
           <div className="qr-batch-summary" aria-label="Resumo do lote">
-            <span>
-              <strong>{contadoresLeitura.adicionadas}</strong>
-              adicionadas
-            </span>
-            <span>
-              <strong>{contadoresLeitura.duplicadas}</strong>
-              já lidas
-            </span>
-            <span>
-              <strong>{contadoresLeitura.erros}</strong>
-              erros
-            </span>
+            <span><strong>{pendentes}</strong>pendentes</span>
+            <span><strong>{leituras.filter(item => item.status === "Adicionada").length}</strong>adicionadas</span>
+            <span><strong>{leituras.filter(item => item.status === "Já lida").length}</strong>já lidas</span>
+            <span><strong>{erros.length}</strong>erros</span>
           </div>
 
-          {!conteudoQRCode ? (
-            <>
-              <LeitorQRCode
-                key={sessaoLeitor}
-                onScanSuccess={processarQRCode}
-              />
-              <p className="qr-panel__hint">
-                Aponte para o QR Code e retire a ficha após a confirmação.
-              </p>
-            </>
-          ) : carregandoFichaQRCode ? (
-            <div className="qr-result qr-result--compact">
-              <span className="qr-result__loader" aria-hidden="true" />
-              <strong>Lendo e salvando ficha...</strong>
-              <span>Aguarde a confirmação antes de trocar a ficha.</span>
+          <div className="qr-live">
+            <LeitorQRCode onScanSuccess={processarQRCode} />
+            {leituras.length > 0 && (
+              <span key={leituras.length} className="qr-flash" aria-hidden="true" />
+            )}
+          </div>
+          <p className="qr-count" role="status">
+            {leituras.length ? `Capturadas: ${leituras.length} · Passe a próxima` : "Aponte para o primeiro QR Code"}
+          </p>
+          <p className="qr-panel__hint">
+            {enviando ? "Enviando ao computador… " : pendentes > 0 && "Recebido pelo computador. Pode encerrar o lote. "}
+            {ultima && `${ultima.status} · ${ultima.detalhe}`}
+          </p>
+          {erros.map(item => (
+            <div key={item.id} className="qr-reader__error" role="alert">
+              <p>Ficha {item.numero} · {item.status} · {item.detalhe}</p>
+              <button type="button" className="flow-button is-primary" onClick={() => qr.repetir(item)}>
+                Tentar novamente
+              </button>
             </div>
-          ) : erroFichaQRCode ? (
-            <div className="qr-result qr-result--compact">
-              <span className="qr-result__error-icon">
-                <AlertTriangle size={34} />
-              </span>
-              <strong>Não foi possível ler a ficha</strong>
-              <span>{erroFichaQRCode}</span>
-              <div className="qr-result__actions">
-                <button
-                  type="button"
-                  className="flow-button is-primary"
-                  onClick={reiniciarLeitorQRCode}
-                >
-                  Tentar novamente
-                </button>
-              </div>
-            </div>
-          ) : fichaQRCode ? (
-            <div className={`qr-result qr-result--compact is-${statusAdicaoQRCode}`}>
-              {statusAdicaoQRCode === "erro" ? (
-                <span className="qr-result__error-icon">
-                  <AlertTriangle size={34} />
-                </span>
-              ) : (
-                <span className="qr-result__icon">
-                  <CheckCircle2 size={34} />
-                </span>
-              )}
-
-              <strong>
-                {statusAdicaoQRCode === "adicionada" && "Ficha lida com sucesso"}
-                {statusAdicaoQRCode === "duplicada" && "Ficha já lida"}
-                {statusAdicaoQRCode === "atualizada" && "Ficha já lida — prazo atualizado"}
-                {statusAdicaoQRCode === "erro" && "Erro ao salvar ficha"}
-              </strong>
-              <span>
-                {fichaQRCode.desenho || "Sem desenho"} · MES {fichaQRCode.ordemMes || "-"}
-              </span>
-
-              {statusAdicaoQRCode === "erro" ? (
-                <>
-                  <span>{erroAdicaoQRCode}</span>
-                  <button
-                    type="button"
-                    className="flow-button is-primary"
-                    onClick={reiniciarLeitorQRCode}
-                  >
-                    Tentar novamente
-                  </button>
-                </>
-              ) : (
-                <span className="qr-result__next">Preparando próxima leitura...</span>
-              )}
-            </div>
-          ) : null}
+          ))}
 
           <button
             type="button"
             className="flow-button is-secondary qr-batch-finish"
-            disabled={carregandoFichaQRCode} onClick={encerrarLoteQRCode}
+            disabled={enviando} onClick={encerrarLoteQRCode}
           >
-            Encerrar lote
+            {enviando ? "Enviando ao computador…" : "Encerrar lote"}
           </button>
         </section>
       </main>

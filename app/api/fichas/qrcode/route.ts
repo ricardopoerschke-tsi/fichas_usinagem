@@ -30,6 +30,7 @@ export async function POST(request: Request) {
         urlQr,
       }),
       cache: "no-store",
+      signal: AbortSignal.timeout(45000),
     });
 
     const responseText = await response.text();
